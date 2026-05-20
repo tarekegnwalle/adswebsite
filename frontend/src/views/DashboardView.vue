@@ -155,9 +155,75 @@ const handleProfileUpdate = async () => {
   }
 };
 
-const handleAvatarChange = (e) => {
+const resizeAndCompressImage = (file, maxWidth = 500, maxHeight = 500, quality = 0.75) => {
+  return new Promise((resolve, reject) => {
+    // If the file is already small (under 100KB), bypass resizing/compression to save CPU/battery
+    if (file.size < 100 * 1024) {
+      resolve(file);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = (event) => {
+      const img = new Image();
+      img.src = event.target.result;
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let width = img.width;
+        let height = img.height;
+
+        // Constraint dimensions while keeping aspect ratio
+        if (width > height) {
+          if (width > maxWidth) {
+            height = Math.round((height * maxWidth) / width);
+            width = maxWidth;
+          }
+        } else {
+          if (height > maxHeight) {
+            width = Math.round((width * maxHeight) / height);
+            height = maxHeight;
+          }
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+
+        // Convert the canvas drawing into a compressed JPEG blob
+        canvas.toBlob(
+          (blob) => {
+            if (blob) {
+              const compressedFile = new File([blob], file.name, {
+                type: 'image/jpeg',
+                lastModified: Date.now(),
+              });
+              resolve(compressedFile);
+            } else {
+              resolve(file); // Fallback to original
+            }
+          },
+          'image/jpeg',
+          quality
+        );
+      };
+      img.onerror = (err) => reject(err);
+    };
+    reader.onerror = (err) => reject(err);
+  });
+};
+
+const handleAvatarChange = async (e) => {
   if (e.target.files.length > 0) {
-    avatarFile.value = e.target.files[0];
+    try {
+      const compressed = await resizeAndCompressImage(e.target.files[0]);
+      avatarFile.value = compressed;
+    } catch (err) {
+      console.error('Avatar compression failed, using original:', err);
+      avatarFile.value = e.target.files[0];
+    }
   }
 };
 

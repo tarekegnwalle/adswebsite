@@ -6,18 +6,21 @@ use App\Models\Ad;
 use App\Models\User;
 use App\Models\Payment;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 
-class AdminController extends Controller
+class AdminController extends Controller implements HasMiddleware
 {
-    // Ensure all requests are authorized as admin
-    public function __construct()
+    public static function middleware(): array
     {
-        $this->middleware(function ($request, $next) {
-            if ($request->user() && $request->user()->role === 'admin') {
-                return $next($request);
-            }
-            return response()->json(['message' => 'Access denied. Administrator privileges required.'], 403);
-        });
+        return [
+            new Middleware(function ($request, $next) {
+                if ($request->user() && $request->user()->role === 'admin') {
+                    return $next($request);
+                }
+                return response()->json(['message' => 'Access denied. Administrator privileges required.'], 403);
+            }),
+        ];
     }
 
     public function stats()

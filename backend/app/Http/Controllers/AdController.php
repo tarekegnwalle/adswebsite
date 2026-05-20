@@ -113,8 +113,8 @@ class AdController extends Controller
             }
         }
 
-        // Listings are active immediately upon creation since posting is free
-        $status = 'active'; 
+        // Listings require admin approval by default, unless posted by an admin
+        $status = $isAdmin ? 'active' : 'pending'; 
 
         $specs = null;
         if ($request->filled('specifications')) {
@@ -141,8 +141,12 @@ class AdController extends Controller
             'specifications' => $specs,
         ]);
 
+        $message = $status === 'active' 
+            ? 'Listing published successfully.' 
+            : 'Listing submitted successfully and is pending administrator approval.';
+
         return response()->json([
-            'message' => 'Listing published successfully.',
+            'message' => $message,
             'ad' => $ad
         ], 201);
     }
